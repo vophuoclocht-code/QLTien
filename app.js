@@ -11,12 +11,12 @@ const DEF = {
     {id:4,t:'out',n:'Xăng',a:50000,e:'⛽',c:'#a29bfe',k:'Di chuyển'},
     {id:5,t:'out',n:'Trà sữa',a:40000,e:'🧋',c:'#fd79a8',k:'Ăn uống'},
     {id:6,t:'in',n:'Lương',a:10000000,e:'💰',c:'#00b894',k:'Thu nhập'}],
-  set: {theme:'auto',confirm:false,vib:true,pin:'',bk:Date.now()}
+  set: {theme:'auto',confirm:false,vib:true,pin:'',bk:Date.now(),online:false}
 };
 const clone = o => JSON.parse(JSON.stringify(o));
 function load(d) { const o = clone(DEF); Object.assign(o, d || {}); o.set = Object.assign(clone(DEF.set), (d || {}).set); return o; }
 let S; try { S = load(JSON.parse(localStorage[K])); } catch (e) { S = load(); }
-let view = 'home', edit = false, F = {q:'',type:'',cat:'',r:'all'}, _ty, _q, _qt = 'out', shown = null, tt;
+let view = 'home', edit = false, F = {q:'',type:'',cat:'',r:'all'}, _ty, _q, _qt = 'out', shown = null, tt, upd = {t:'', busy:false};
 
 /* ====== Tiện ích ====== */
 const save = () => { localStorage[K] = JSON.stringify(S); };
@@ -70,6 +70,8 @@ const ICONS = {
  debt:'<circle class="f" cx="9" cy="8" r="3.5"/><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6h1.5M15 15.5h6M18.5 12.5l3 3-3 3"/>',
  check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
  globe:'<circle class="f" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 4 5.6 4 9s-1.4 6.4-4 9c-2.6-2.6-4-5.6-4-9s1.4-6.4 4-9z"/>',
+ cloud:'<path class="f" d="M7 18h10.5a3.75 3.75 0 0 0 .5-7.46A6 6 0 0 0 6.6 9.1 4.5 4.5 0 0 0 7 18z"/><path d="M7 18h10.5a3.75 3.75 0 0 0 .5-7.46A6 6 0 0 0 6.6 9.1 4.5 4.5 0 0 0 7 18z"/>',
+ refresh:'<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/>',
  undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
  back:'<path class="f" d="M9 5h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7z"/><path d="M9 5h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7zM12.5 9.5l4 5M16.5 9.5l-4 5"/>'
 };
@@ -255,6 +257,7 @@ function vStats() {
 function vSet() {
   const s = S.set, days = Math.floor((Date.now() - s.bk) / 864e5);
   const R = (i, l, r, a) => `<div class="srow" ${a ? `onclick="${a}"` : ''}><span class="lb"><i class="si">${ic(i)}</i>${l}</span>${r}</div>`;
+  const onTxt = !S.set.online ? 'Đang offline… Chỉ dùng dữ liệu trong máy, không gọi mạng nên mở là hiện ngay.' : (upd.t || 'Đang online · tự kiểm tra bản mới khi mở app.');
   const RL = (i, l, r) => `<label class="srow"><span class="lb"><i class="si">${ic(i)}</i>${l}</span>${r}</label>`;
   return `<header><h1>Cài đặt</h1></header>
   <div class="card">${R('wallet', 'Điều chỉnh số dư', `<b>${fmt(bal())}</b>`, 'setBal()')}${R('target', 'Ngân sách tháng', `<b>${S.budget ? fmt(S.budget) : 'Chưa đặt'}</b>`, 'setBud()')}${R('tag', 'Danh mục', `<b>${S.cats.length}</b>`, 'cats()')}</div>
@@ -266,12 +269,16 @@ function vSet() {
   <label class="srow"><span class="lb"><i class="si">${ic('download')}</i>Nhập sao lưu</span>${ic('chr')}<input type="file" accept=".json,application/json" hidden onchange="imp(this.files[0])"></label>
   ${R('table', 'Xuất CSV', ic('chr'), 'expC()')}
   <small>Sao lưu gần nhất: ${days} ngày trước. Dữ liệu chỉ nằm trong máy này, hãy sao lưu định kỳ!</small></div>
+  <div class="card">${RL('cloud', 'Chế độ online', `<input type="checkbox" ${s.online ? 'checked' : ''} onchange="setOnline(this.checked)">`)}
+  <small id="updt" class="updt" style="${/yếu/.test(onTxt) ? 'color:var(--debt)' : ''}">${onTxt}</small>
+  ${s.online ? `<small class="updt">Cập nhật xong, hãy tắt công tắc để mở app nhanh hơn.</small><button id="updb" class="ub" onclick="checkUpdate()" ${upd.busy ? 'disabled' : ''}>${ic('refresh')} Kiểm tra cập nhật ngay</button>` : ''}
+  <small class="updt">Phiên bản: <span id="ver">…</span></small></div>
   <div class="card">${R('wifioff', 'Dùng khi không có mạng', '<small id="off">Đang kiểm tra…</small>')}</div>
   <div class="card dg">${R('trash', 'Xóa toàn bộ dữ liệu', '', 'wipe()')}</div>`;
 }
 function offCheck() { // kiểm tra app đã được lưu để dùng ngoại tuyến chưa
   const el = $('#off'); if (!el) return;
-  (window.caches ? caches.keys() : Promise.resolve([])).then(k => { el.textContent = k.length ? '✓ Đã sẵn sàng' : 'Mở app 1 lần khi có mạng'; el.style.color = k.length ? 'var(--in)' : ''; });
+  (window.caches ? caches.keys() : Promise.resolve([])).then(k => { el.textContent = k.length ? '✓ Đã sẵn sàng' : 'Mở app 1 lần khi có mạng'; el.style.color = k.length ? 'var(--in)' : ''; const v = $('#ver'), n = k.find(x => /^qlt-v/.test(x)); if (v) v.textContent = n ? n.slice(4) : '—'; });
 }
 function setBal() { const v = prompt('Số dư thực tế hiện tại (đồng):', bal()); if (v === null) return; S.b0 += num(v) - bal(); save(); render(); }
 function setBud() { const v = prompt('Hạn mức chi mỗi tháng (đồng, nhập 0 để tắt):', S.budget); if (v === null) return; S.budget = num(v); save(); render(); }
@@ -298,9 +305,9 @@ function expC() {
 }
 function imp(f) {
   if (!f) return;
-  f.text().then(x => { try { const d = JSON.parse(x); if (!Array.isArray(d.tx)) throw 0; if (!confirm('Thay toàn bộ dữ liệu hiện tại bằng bản sao lưu?')) return; S = load(d); S.init = true; save(); theme(); render(); toast('Đã nhập dữ liệu'); } catch (e) { toast('File không hợp lệ'); } });
+  f.text().then(x => { try { const d = JSON.parse(x); if (!Array.isArray(d.tx)) throw 0; if (!confirm('Thay toàn bộ dữ liệu hiện tại bằng bản sao lưu?')) return; S = load(d); S.init = true; save(); writeCfg(); theme(); render(); toast('Đã nhập dữ liệu'); } catch (e) { toast('File không hợp lệ'); } });
 }
-function wipe() { if (confirm('Xóa TOÀN BỘ dữ liệu?') && prompt('Gõ XOA để xác nhận') === 'XOA') { S = load(); localStorage.removeItem(K); theme(); render(); welcome(); } }
+function wipe() { if (confirm('Xóa TOÀN BỘ dữ liệu?') && prompt('Gõ XOA để xác nhận') === 'XOA') { S = load(); localStorage.removeItem(K); writeCfg(); theme(); render(); welcome(); } }
 
 /* ====== PIN ====== */
 function pin() {
@@ -344,5 +351,39 @@ function welcome() {
 theme(); lock(); render();
 if (!S.init) welcome();
 else if (S.tx.length && Date.now() - S.set.bk > 7 * 864e5) toast('Đã hơn 7 ngày chưa sao lưu. Vào Cài đặt để xuất file.');
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+/* ====== Chế độ online / offline ======
+   Tắt (mặc định): service worker lấy file thẳng từ máy, KHÔNG gọi mạng.
+   Bật: kiểm tra bản mới trên GitHub; có bản mới thì tải về rồi tự mở lại. */
+const writeCfg = () => (window.caches ? caches.open('qlt-cfg').then(c => c.put('./__online', new Response(S.set.online ? '1' : '0'))).catch(() => {}) : Promise.resolve());
+function setUpd(t, busy) {
+  upd.t = t; upd.busy = !!busy; const a = $('#updt'), b = $('#updb');
+  if (a) { a.textContent = t; a.style.color = /yếu/.test(t) ? 'var(--debt)' : ''; } if (b) b.disabled = upd.busy;
+}
+async function setOnline(v) {
+  S.set.online = v; save(); upd.t = ''; upd.busy = false; await writeCfg(); render(); if (v) checkUpdate();
+}
+async function checkUpdate() {
+  if (upd.busy) return;
+  if (!('serviceWorker' in navigator)) return setUpd('Trình duyệt không hỗ trợ cập nhật');
+  setUpd('Đang kiểm tra bản mới…', true);
+  try {
+    await writeCfg();
+    const reg = await navigator.serviceWorker.getRegistration(); if (!reg) throw new Error('no-sw');
+    const found = await Promise.race([reg.update().then(() => reg.installing || reg.waiting || null), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 8000))]);
+    if (!found) return setUpd('Bạn đang dùng bản mới nhất');
+    setUpd('Có bản mới, đang tải…', true);
+    found.addEventListener('statechange', () => { if (found.state === 'redundant') setUpd('Mạng yếu, chưa cập nhật được'); });
+    setTimeout(() => { if (upd.busy) setUpd('Mạng yếu, chưa cập nhật được'); }, 30000);   // bản đang dùng vẫn nguyên vẹn
+  } catch (e) { setUpd('Mạng yếu, chưa cập nhật được'); }
+}
+if ('serviceWorker' in navigator) {
+  const hadCtl = !!navigator.serviceWorker.controller; let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { // bản mới đã sẵn sàng -> tự mở lại
+    if (!hadCtl || reloading) return; reloading = true; setUpd('Đã tải xong, đang mở lại…', true);
+    const go = () => $('#sheet').className === 'open' ? setTimeout(go, 1500) : location.reload();   // không mở lại khi đang nhập form
+    go();
+  });
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+writeCfg(); if (S.set.online) setTimeout(checkUpdate, 600);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
