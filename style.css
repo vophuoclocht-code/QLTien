@@ -166,5 +166,12 @@ label.srow:has(+ .updt){border-bottom:0;padding-bottom:6px}
 /* ===== Bảng nâng lên theo bàn phím + thao tác mượt trên điện thoại ===== */
 html{touch-action:manipulation}
 html:has(#sheet.open){overflow:hidden}
-.sheet{bottom:var(--kb,0px);max-height:min(88vh,calc(var(--vh,100vh) - 14px));transition:bottom .12s ease-out;will-change:transform;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-.kbd .sheet{padding-bottom:20px}
+.sheet{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@supports (translate:0){.sheet{translate:0 calc(var(--kb,0px) * -1);transition:translate .16s ease-out}}
+@supports not (translate:0){.sheet{bottom:var(--kb,0px)}}
+.kbd .sheet{max-height:calc(var(--vh) - 14px);padding-bottom:20px}
+/* giữ chỗ cho dòng gợi ý để bảng không nhảy khi gõ chữ số đầu tiên */
+#hh{min-height:18px}
+#hb.one #hh{display:none}
+/* bóng đổ nặng trên từng nút tên làm giật khi cuộn bảng */
+.pr .chip{box-shadow:none;border:1px solid var(--bd)}

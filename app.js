@@ -176,15 +176,17 @@ function txSheet(t) {
 }
 const pnames = () => [...new Set(S.tx.filter(x => x.type === 'debt' && x.who).sort((a, b) => b.ts - a.ts).map(x => x.who))].slice(0, 6);
 const prow = (w = '') => `<div class="pr"><div class="ph"><b></b><button type="button" class="rm" onclick="this.closest('.pr').remove();hsync()">Xóa</button></div>
-  <input class="pw" placeholder="Tên" value="${esc(w)}">${pnames().length ? `<div class="who">${pnames().map(n => `<button type="button" class="chip" onclick="this.closest('.pr').querySelector('.pw').value=this.textContent">${esc(n)}</button>`).join('')}</div>` : ''}
-  ${ai('class="ps" placeholder="0"', 'ps2', 0, 'hsync()', 'Số tiền')}<input class="pn" placeholder="Ghi chú"></div>`;
-function addP() { $('#pl').insertAdjacentHTML('beforeend', prow()); hsync(); const x = $$('#pl .pw').pop(); if (x && x.focus) x.focus(); }
-function hsync() { // hiện/ẩn phần "chi hộ, thu sau" theo loại giao dịch
+  <input class="pw" placeholder="Tên" enterkeyhint="next" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" value="${esc(w)}">${pnames().length ? `<div class="who">${pnames().map(n => `<button type="button" class="chip" onclick="this.closest('.pr').querySelector('.pw').value=this.textContent">${esc(n)}</button>`).join('')}</div>` : ''}
+  ${ai('class="ps" placeholder="0"', 'ps2', 0, 'hsync()', 'Số tiền')}<input class="pn" placeholder="Ghi chú" enterkeyhint="next" autocomplete="off"></div>`;
+function addP() { $('#pl').insertAdjacentHTML('beforeend', prow()); hsync(); const r = $('#pl').lastElementChild, x = r.querySelector('.pw'); r.scrollIntoView({block:'nearest'}); if (x && x.focus) x.focus({preventScroll:true}); }
+function hsync() { // hiện/ẩn phần "chi hộ, thu sau" theo loại giao dịch (chỉ ghi DOM khi có thay đổi)
   const o = _ty === 'out', d = _ty === 'debt', on = d || (o && !_e && $('#f-h').checked);
-  $('#f-hr').style.display = o && !_e ? 'flex' : 'none';
-  $('#hb').style.display = on ? 'block' : 'none'; $('#hb').className = d ? 'one' : '';
-  const a = val($('#f-a')), P = $$('#pl .ps').map(x => val(x)), s = P.length === 1 && !P[0] ? a : P.reduce((x, y) => x + y, 0);
-  $('#hh').textContent = o && on && a ? (s > a ? 'Tổng tiền nợ lớn hơn số tiền đã chi' : 'Phần mình: ' + fmt(a - s) + ' · Nợ: ' + fmt(s)) : '';
+  const dp = (el, v) => { if (el.style.display !== v) el.style.display = v; }, hb = $('#hb'), cn = d ? 'one' : '';
+  dp($('#f-hr'), o && !_e ? 'flex' : 'none'); dp(hb, on ? 'block' : 'none'); if (hb.className !== cn) hb.className = cn;
+  if (!(o && on)) return;
+  const a = val($('#f-a')), P = $$('#pl .ps').map(x => val(x)), t = P.length === 1 && !P[0] ? a : P.reduce((x, y) => x + y, 0);
+  const tx = a ? (t > a ? 'Tổng tiền nợ lớn hơn số tiền đã chi' : 'Phần mình: ' + fmt(a - t) + ' · Nợ: ' + fmt(t)) : '', h = $('#hh');
+  if (h.textContent !== tx) h.textContent = tx;
 }
 function stype(t) {
   _ty = t; ['out', 'in', 'debt'].forEach(k => { $('#s-' + k).className = k === t ? 'on' : ''; });
@@ -480,20 +482,23 @@ if ('serviceWorker' in navigator) {
 writeCfg(); if (S.set.online) setTimeout(checkUpdate, 600);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 
-/* ====== Bàn phím điện thoại: bảng luôn nằm ngay trên bàn phím; bấm Enter để nhảy sang ô kế tiếp ====== */
+/* ====== Bàn phím điện thoại: bảng nằm ngay trên bàn phím (dịch bằng transform, không ép tính lại bố cục) ====== */
 (() => {
-  const vv = window.visualViewport, root = document.documentElement, sheet = $('#sheet');
-  const fit = () => { // phần bàn phím che = chiều cao cửa sổ - vùng nhìn thấy
-    const h = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
-    root.style.setProperty('--kb', h + 'px'); root.style.setProperty('--vh', Math.round(vv.height) + 'px'); root.classList.toggle('kbd', h > 80);
+  const vv = window.visualViewport, root = document.documentElement, sheet = $('#sheet'); let raf = 0, last = '';
+  const fit = () => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => { raf = 0;                  // gom nhiều sự kiện resize thành 1 lần mỗi khung hình
+      const h = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)), kb = h > 80 ? h : 0, k = kb + '/' + Math.round(vv.height);
+      if (k === last) return; last = k;
+      root.style.setProperty('--kb', kb + 'px'); root.style.setProperty('--vh', Math.round(vv.height) + 'px'); root.classList.toggle('kbd', kb > 0);
+    });
   };
   if (vv && vv.addEventListener) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
   if (!sheet || !sheet.addEventListener) return;
-  sheet.addEventListener('focusin', e => { const t = e.target; if (t.matches && t.matches('input,select')) setTimeout(() => t.scrollIntoView({block:'center', behavior:'smooth'}), 280); });
-  sheet.addEventListener('keydown', e => {
+  sheet.addEventListener('keydown', e => {                       // Enter = nhảy ô kế tiếp, hết ô thì cất bàn phím
     if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('input')) return; e.preventDefault();
-    if (e.target.id === 'c-n') return catAdd();                  // thêm danh mục: Enter = Thêm
+    if (e.target.id === 'c-n') return catAdd();
     const L = [...sheet.querySelectorAll('input:not([type=checkbox]):not([type=color]):not([type=datetime-local])')].filter(x => x.offsetParent), i = L.indexOf(e.target);
-    if (L[i + 1]) L[i + 1].focus(); else e.target.blur();        // hết ô thì cất bàn phím
+    if (L[i + 1]) L[i + 1].focus(); else e.target.blur();
   });
 })();
