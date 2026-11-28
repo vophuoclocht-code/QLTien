@@ -1,5 +1,5 @@
-// Đổi số phiên bản mỗi khi đẩy code mới (qlt-v17 -> qlt-v17 ...)
-const V = 'qlt-v17', CFG = 'qlt-cfg';
+// Đổi số phiên bản mỗi khi đẩy code mới (qlt-v19 -> qlt-v19 ...)
+const V = 'qlt-v19', CFG = 'qlt-cfg';
 const A = ['./', './index.html', './style.css', './app.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable-192.png', './icon-maskable-512.png'];
 
 // Chế độ do app ghi vào bộ nhớ: true = Online, false = Offline, null = chưa có (bản cũ / mới cài)

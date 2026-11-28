@@ -22,21 +22,22 @@ let view = 'home', edit = false, F = {q:'',type:'',cat:'',r:'all'}, _ty, _e, _q,
 const save = () => { localStorage[K] = JSON.stringify(S); };
 const num = v => parseInt(String(v).replace(/\D/g, '')) || 0;           // tiền luôn là số nguyên
 const fmt = n => (n < 0 ? '-' : '') + Math.abs(n).toLocaleString('vi-VN') + 'đ';
-/* Nhập tiền: mặc định tự thêm 000 (gõ 25 = 25.000đ, gõ 12,5 = 12.500đ; gõ đủ 1.500.000 vẫn đúng). Tắt trong Cài đặt. */
+/* Nhập tiền: ô có sẵn đuôi ".000" ngay trong ô (gõ 25 = 25.000đ). Chạm vào ".000" để tắt đuôi khi cần số lẻ nghìn (vd 12.500). Tắt hẳn trong Cài đặt. */
 const k3 = () => S.set.k3 !== false;
-const amt = v => {
-  v = String(v == null ? '' : v).trim(); if (!k3()) return num(v);
-  const d = v.replace(/[^\d.,]/g, '').replace(/,/g, '.');
-  if ((d.match(/\./g) || []).length > 1) return num(d);          // gõ đủ dạng 1.500.000 -> giữ nguyên
-  const f = parseFloat(d); return f > 0 ? Math.round(f * 1000) : 0;
+const ai = (attrs, cls = '', n = 0, cb = '', lb = '') => {           // ô nhập tiền: [nhãn] số gõ + ".000"
+  const ex = !k3() || (n && n % 1000), v = n ? (ex ? n : n / 1000).toLocaleString('vi-VN') : '';
+  return `<div class="ai ${cls}${n ? ' has' : ''}${ex ? ' x' : ''}" onclick="if(event.target===this)this.querySelector('input').focus()">${lb ? `<span class="al">${lb}</span>` : ''}<input ${attrs} inputmode="numeric" autocomplete="off" value="${v}" style="width:${Math.max(1, v.length)}ch" oninput="fa(this);${cb}"><b class="sf" onclick="sfx(this)">.000</b></div>`;
 };
-const ainit = n => !n ? '' : k3() ? String(n / 1000) : n.toLocaleString('vi-VN'); // số đưa vào ô nhập
-const fa = el => {
-  if (!k3()) { const n = num(el.value); el.value = n ? n.toLocaleString('vi-VN') : ''; return; }
-  const c = el.value.replace(/[^\d.,]/g, ''); if (c !== el.value) el.value = c;
-  let p = el.nextElementSibling; if (!p || !p.classList.contains('pv')) { el.insertAdjacentHTML('afterend', '<small class="pv"></small>'); p = el.nextElementSibling; }
-  const n = amt(el.value); p.textContent = n ? '= ' + fmt(n) : '';   // hiện ngay số tiền thật
+const val = el => { const n = parseInt(el.value.replace(/\D/g, '')) || 0; return k3() && !el.parentNode.classList.contains('x') ? n * 1000 : n; };
+const fa = el => {                                                   // gõ số -> tự chấm ngăn cách nghìn, giữ vị trí con trỏ
+  const dg = el.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 12), f = dg ? Number(dg).toLocaleString('vi-VN') : '';
+  if (f !== el.value) {
+    const before = el.value.slice(0, el.selectionStart == null ? el.value.length : el.selectionStart).replace(/\D/g, '').length; el.value = f;
+    let c = 0, i = 0; for (; i < f.length && c < before; i++) if (/\d/.test(f[i])) c++; if (el.setSelectionRange) el.setSelectionRange(i, i);
+  }
+  el.style.width = Math.max(1, f.length) + 'ch'; el.parentNode.classList.toggle('has', !!f);
 };
+const sfx = b => { const w = b.parentNode; w.classList.toggle('x'); const el = w.querySelector('input'); el.focus(); fa(el); if (window.hsync) hsync(); };
 const eff = t => t.type === 'in' ? t.amt : t.type === 'debt' ? (t.st === 'cash' ? 0 : -t.amt) : -t.amt; // nợ: đã thu trực tiếp = cộng lại
 const bal = () => S.b0 + S.tx.reduce((a, t) => a + eff(t), 0); // số dư = đầu kỳ + giao dịch
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -164,25 +165,25 @@ function txSheet(t) {
   const d = new Date(t.ts - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
   sh(`<h3>${e ? 'Sửa giao dịch' : 'Thêm giao dịch'}</h3>
   <div class="seg"><button id="s-out" class="${t.type === 'out' ? 'on' : ''}" onclick="stype('out')">Chi</button><button id="s-in" class="${t.type === 'in' ? 'on' : ''}" onclick="stype('in')">Thu</button><button id="s-debt" class="${t.type === 'debt' ? 'on' : ''}" onclick="stype('debt')">Nợ</button></div>
-  <input id="f-a" class="big" inputmode="decimal" placeholder="${k3() ? '0.000' : '0'}" value="${ainit(t.amt)}" oninput="fa(this);hsync()">
+  ${ai('id="f-a" placeholder="0"', 'big', t.amt, 'hsync()')}
   <select id="f-c" style="${t.type === 'debt' ? 'display:none' : ''}">${S.cats.map(c => opt(c[1], c[0] + ' ' + c[1], t.cat)).join('')}</select>
   <input id="f-n" placeholder="${t.type === 'debt' ? 'Ghi chú (vd: ăn lẩu)' : 'Ghi chú'}" value="${esc(t.note)}"><input id="f-d" type="datetime-local" value="${d}">
   ${e && t.type === 'debt' ? `<select id="f-st">${opt('open', 'Chưa thu', t.st || 'open')}${opt('cash', 'Đã thu trực tiếp (cộng lại tiền)', t.st)}${opt('online', 'Đã thu online (không cộng)', t.st)}</select>` : ''}
   <label class="srow" id="f-hr" style="display:none"><span class="lb"><i class="si">${ic('debt')}</i>Chi hộ, thu sau</span><input id="f-h" type="checkbox" onchange="hsync()"></label>
   <div id="hb" style="display:none"><div id="pl">${prow(t.who || '')}</div><button type="button" id="addp" class="ub" onclick="addP()">${ic('plus')} Thêm người</button><small id="hh" style="display:block;margin:0 0 10px"></small></div>
   <button class="btn" onclick="saveTx('${t.id || ''}')">Lưu</button>${e ? `<button class="btn red" onclick="delTx('${t.id}')">Xóa giao dịch</button>` : ''}`);
-  hsync(); const fe = $('#f-a'); if (t.amt) fa(fe); else if (!e && fe.focus) fe.focus(); // mở là gõ số được ngay
+  hsync(); const fe = $('#f-a'); if (!e && fe.focus) fe.focus(); // mở là gõ số được ngay
 }
 const pnames = () => [...new Set(S.tx.filter(x => x.type === 'debt' && x.who).sort((a, b) => b.ts - a.ts).map(x => x.who))].slice(0, 6);
 const prow = (w = '') => `<div class="pr"><div class="ph"><b></b><button type="button" class="rm" onclick="this.closest('.pr').remove();hsync()">Xóa</button></div>
   <input class="pw" placeholder="Tên" value="${esc(w)}">${pnames().length ? `<div class="who">${pnames().map(n => `<button type="button" class="chip" onclick="this.closest('.pr').querySelector('.pw').value=this.textContent">${esc(n)}</button>`).join('')}</div>` : ''}
-  <input class="ps" inputmode="decimal" placeholder="Số tiền" oninput="fa(this);hsync()"><input class="pn" placeholder="Ghi chú"></div>`;
+  ${ai('class="ps" placeholder="0"', 'ps2', 0, 'hsync()', 'Số tiền')}<input class="pn" placeholder="Ghi chú"></div>`;
 function addP() { $('#pl').insertAdjacentHTML('beforeend', prow()); hsync(); const x = $$('#pl .pw').pop(); if (x && x.focus) x.focus(); }
 function hsync() { // hiện/ẩn phần "chi hộ, thu sau" theo loại giao dịch
   const o = _ty === 'out', d = _ty === 'debt', on = d || (o && !_e && $('#f-h').checked);
   $('#f-hr').style.display = o && !_e ? 'flex' : 'none';
   $('#hb').style.display = on ? 'block' : 'none'; $('#hb').className = d ? 'one' : '';
-  const a = amt($('#f-a').value), P = $$('#pl .ps').map(x => amt(x.value)), s = P.length === 1 && !P[0] ? a : P.reduce((x, y) => x + y, 0);
+  const a = val($('#f-a')), P = $$('#pl .ps').map(x => val(x)), s = P.length === 1 && !P[0] ? a : P.reduce((x, y) => x + y, 0);
   $('#hh').textContent = o && on && a ? (s > a ? 'Tổng tiền nợ lớn hơn số tiền đã chi' : 'Phần mình: ' + fmt(a - s) + ' · Nợ: ' + fmt(s)) : '';
 }
 function stype(t) {
@@ -191,11 +192,11 @@ function stype(t) {
   $('#f-n').placeholder = d ? 'Ghi chú (vd: ăn lẩu)' : 'Ghi chú'; hsync();
 }
 function saveTx(id) {
-  const a = amt($('#f-a').value); if (!a) return toast('Nhập số tiền lớn hơn 0');
+  const a = val($('#f-a')); if (!a) return toast('Nhập số tiền lớn hơn 0');
   const R = $$('#pl .pr'), w = R[0].querySelector('.pw').value.trim(), h = _ty === 'out' && !id && $('#f-h').checked;
   if (_ty === 'debt' && !id && !w) return toast('Nhập tên người nợ');
   if (h) { // chi hộ: tách thành phần của mình (chi) + phần của từng người (nợ, mỗi người 1 khoản riêng)
-    const P = R.map(r => ({w:r.querySelector('.pw').value.trim(), s:amt(r.querySelector('.ps').value), n:r.querySelector('.pn').value.trim()}));
+    const P = R.map(r => ({w:r.querySelector('.pw').value.trim(), s:val(r.querySelector('.ps')), n:r.querySelector('.pn').value.trim()}));
     if (P.some(x => !x.w)) return toast('Nhập tên cho từng người');
     if (P.length === 1 && !P[0].s) P[0].s = a; else if (P.some(x => !x.s)) return toast('Nhập số tiền cho từng người');
     const sum = P.reduce((x, y) => x + y.s, 0); if (sum > a) return toast('Tổng tiền nợ lớn hơn số tiền đã chi');
@@ -228,15 +229,14 @@ function qEdit(id) {
   const q = S.quick.find(x => x.id == id) || {id:Date.now(), t:_qt, n:'', a:0, e:'💸', c:'#0d9488', k:_qt === 'in' ? 'Thu nhập' : 'Khác', _n:1}; _q = q;
   sh(`<h3>${q._n ? 'Thêm nút mới' : 'Sửa nút'}</h3>
   <div class="two2"><input id="q-e" value="${esc(q.e)}" style="width:72px;text-align:center;font-size:24px"><input id="q-n" placeholder="Tên (vd: Cà phê)" value="${esc(q.n)}"></div>
-  <input id="q-a" class="big" inputmode="decimal" placeholder="Số tiền cố định" value="${ainit(q.a)}" oninput="fa(this)">
+  <small style="display:block;margin:2px 0 4px">Số tiền cố định</small>${ai('id="q-a" placeholder="0"', 'big', q.a)}
   <select id="q-t">${opt('out', 'Trừ tiền', q.t)}${opt('in', 'Cộng tiền', q.t)}</select>
   <select id="q-k">${S.cats.map(c => opt(c[1], c[0] + ' ' + c[1], q.k)).join('')}</select>
   <div class="srow"><span>Màu nút</span><input id="q-c" type="color" value="${q.c}" style="width:60px;padding:2px;margin:0"></div>
   <button class="btn" onclick="qSave()">Lưu</button>${q._n ? '' : `<button class="btn red" onclick="qDel(${q.id})">Xóa nút</button>`}`);
-  if (q.a) fa($('#q-a'));
 }
 function qSave() {
-  const q = _q; q.n = $('#q-n').value.trim(); q.a = amt($('#q-a').value); q.e = $('#q-e').value || '💸';
+  const q = _q; q.n = $('#q-n').value.trim(); q.a = val($('#q-a')); q.e = $('#q-e').value || '💸';
   q.c = $('#q-c').value; q.t = $('#q-t').value; q.k = $('#q-k').value;
   if (!q.n || !q.a) return toast('Nhập tên và số tiền');
   delete q._n; if (!S.quick.some(x => x.id == q.id)) S.quick.push(q); save(); cl(); render();
@@ -363,8 +363,16 @@ function offCheck() { // kiểm tra app đã được lưu để dùng ngoại t
   const el = $('#off'); if (!el) return;
   (window.caches ? caches.keys() : Promise.resolve([])).then(k => { el.textContent = k.length ? '✓ Đã sẵn sàng' : 'Mở app 1 lần khi có mạng'; el.style.color = k.length ? 'var(--in)' : ''; const v = $('#ver'), n = k.find(x => /^qlt-v/.test(x)); if (v) v.textContent = n ? n.slice(4) : '—'; });
 }
-function setBal() { const v = prompt(k3() ? 'Số dư thực tế hiện tại (nghìn đồng, vd 1500 = 1.500.000đ):' : 'Số dư thực tế hiện tại (đồng):', ainit(bal())); if (v === null) return; S.b0 += amt(v) * (/^\s*-/.test(v) ? -1 : 1) - bal(); save(); render(); }
-function setBud() { const v = prompt(k3() ? 'Hạn mức chi mỗi tháng (nghìn đồng, vd 5000 = 5.000.000đ, nhập 0 để tắt):' : 'Hạn mức chi mỗi tháng (đồng, nhập 0 để tắt):', ainit(S.budget)); if (v === null) return; S.budget = amt(v); save(); render(); }
+function setBal() { // điều chỉnh số dư thực tế: dùng ô nhập tiền có đuôi .000
+  sh(`<h3>Điều chỉnh số dư</h3><p class="hint">Nhập số tiền thực tế bạn đang có.</p>${ai('id="b-a" placeholder="0"', 'big', Math.max(0, bal()))}<button class="btn" onclick="saveBal()">Lưu</button><button class="btn red" onclick="cl()">Hủy</button>`);
+  const f = $('#b-a'); if (f.focus) f.focus();
+}
+function saveBal() { S.b0 += val($('#b-a')) - bal(); save(); cl(); render(); }
+function setBud() { // hạn mức chi mỗi tháng (0 = tắt)
+  sh(`<h3>Ngân sách tháng</h3><p class="hint">Hạn mức chi mỗi tháng. Để trống hoặc 0 để tắt.</p>${ai('id="g-a" placeholder="0"', 'big', S.budget)}<button class="btn" onclick="saveBud()">Lưu</button><button class="btn red" onclick="cl()">Hủy</button>`);
+  const f = $('#g-a'); if (f.focus) f.focus();
+}
+function saveBud() { S.budget = val($('#g-a')); save(); cl(); render(); }
 const catList = () => S.cats.map((c, i) => `<div class="srow"><span class="lb"><i class="si">${esc(c[0])}</i>${esc(c[1])}</span><span class="acts"><b class="mvb" onclick="catMove(${i},-9)">${ic('top')}</b><b class="mvb" onclick="catMove(${i},-1)">${ic('chu')}</b><b class="mvb" onclick="catMove(${i},1)">${ic('chd')}</b><b class="mvb red" onclick="catDel(${i})">${ic('trash')}</b></span></div>`).join('');
 const catRefresh = () => { $('#cl').innerHTML = catList(); };
 function cats() { // quản lý danh mục: thứ tự ở đây = thứ tự trong ô chọn khi thêm giao dịch
@@ -430,7 +438,7 @@ function render() {
 function go(v) { view = v; edit = false; render(); const a = $('#app'); a.classList.remove('fx'); void a.offsetWidth; a.classList.add('fx'); scrollTo(0, 0); }
 function welcome() {
   sh(`<div class="lk">${ic('wallet')}</div><h3 style="text-align:center">Chào mừng bạn!</h3><p style="margin-bottom:12px;color:var(--mu)">Dữ liệu được lưu ngay trong máy, không gửi đi đâu cả. Nhập số tiền bạn đang có:</p>
-  <input id="w-a" class="big" inputmode="decimal" placeholder="${k3() ? '0.000' : '0'}" oninput="fa(this)"><button class="btn" onclick="S.b0=amt($('#w-a').value);S.init=true;S.set.bk=Date.now();save();cl();render()">Bắt đầu</button>`);
+  ${ai('id="w-a" placeholder="0"', 'big', 0)}<button class="btn" onclick="S.b0=val($('#w-a'));S.init=true;S.set.bk=Date.now();save();cl();render()">Bắt đầu</button>`);
 }
 
 /* ====== Khởi động ====== */

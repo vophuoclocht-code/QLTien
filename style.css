@@ -149,9 +149,16 @@ label.srow:has(+ .updt){border-bottom:0;padding-bottom:6px}
 .ph b::before{content:"Người " counter(p);font-size:14px}
 .rm{border:0;background:none;color:#e5484d;font:600 14px inherit;padding:4px 6px}
 .pr:only-child .ph{display:none}
-#hb.one .ph,#hb.one .ps,#hb.one .pn,#hb.one #addp{display:none}
-/* ===== Xem trước số tiền + nhãn cột ===== */
-.pv{display:block;margin:-4px 0 10px;font-weight:700;font-size:14px;color:var(--pr)}
-.pv:empty{display:none}
-#f-a+.pv,#w-a+.pv{text-align:center;font-size:16px}
+#hb.one .ph,#hb.one .ps2,#hb.one .pn,#hb.one #addp{display:none}
+/* ===== Nhãn cột + ô nhập tiền có đuôi .000 ===== */
 .bars small.bv{font-size:10px;color:var(--mu);min-height:13px}
+.ai{display:flex;align-items:baseline;margin-bottom:10px;padding:13px 14px;border-radius:14px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);cursor:text}
+.ai:focus-within{border-color:var(--pr)}
+.ai.big{justify-content:center;font-size:28px;font-weight:700}
+.ai input:not([type=checkbox]){width:1ch;min-width:1ch;max-width:100%;margin:0;padding:0;border:0;border-radius:0;background:none;font-size:inherit;font-weight:inherit;font-family:inherit;color:inherit;text-align:right;font-variant-numeric:tabular-nums}
+.ai input::placeholder{color:var(--mu);opacity:1}
+.ai .sf{font-weight:inherit;color:var(--mu);opacity:.6;padding:0 2px;-webkit-user-select:none;user-select:none;cursor:pointer}
+.ai.has .sf{opacity:1;color:var(--tx)}
+.ai.x .sf{display:none}
+.ai .al{margin-right:auto;color:var(--mu)}
+.ai.ps2{justify-content:flex-end}
