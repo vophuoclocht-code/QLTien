@@ -16,7 +16,7 @@ const DEF = {
 const clone = o => JSON.parse(JSON.stringify(o));
 function load(d) { const o = clone(DEF); Object.assign(o, d || {}); o.set = Object.assign(clone(DEF.set), (d || {}).set); return o; }
 let S; try { S = load(JSON.parse(localStorage[K])); } catch (e) { S = load(); }
-let view = 'home', edit = false, F = {q:'',type:'',cat:'',r:'all'}, _ty, _q, _qt = 'out', shown = null, tt, upd = {t:'', busy:false};
+let view = 'home', edit = false, F = {q:'',type:'',cat:'',r:'all'}, _ty, _e, _q, _qt = 'out', shown = null, tt, upd = {t:'', busy:false};
 
 /* ====== Tiện ích ====== */
 const save = () => { localStorage[K] = JSON.stringify(S); };
@@ -121,6 +121,10 @@ function addTx(t) {
   S.tx.push(t); save(); render();
   toast((t.type === 'in' ? 'Đã cộng ' : 'Đã trừ ') + fmt(t.amt) + ' – ' + esc(t.name || t.cat), () => { S.tx = S.tx.filter(x => x.id !== t.id); save(); render(); });
 }
+function addTxs(L, msg) {                          // ghi nhiều giao dịch cùng lúc, hoàn tác 1 lần
+  const ids = L.map((t, i) => { t.id = Date.now().toString(36) + i + Math.random().toString(36).slice(2, 5); t.ts = t.ts || Date.now(); S.tx.push(t); return t.id; });
+  save(); render(); toast(msg, () => { S.tx = S.tx.filter(x => !ids.includes(x.id)); save(); render(); });
+}
 function qp(id) {                                   // bấm nút trừ/cộng nhanh
   const q = S.quick.find(x => x.id == id); if (edit) return qEdit(id);
   if (S.set.confirm && !confirm((q.t === 'in' ? 'Cộng ' : 'Trừ ') + fmt(q.a) + ' – ' + q.n + '?')) return;
@@ -129,24 +133,47 @@ function qp(id) {                                   // bấm nút trừ/cộng n
 const sh = h => { $('#sheet').innerHTML = `<div class="bd" onclick="cl()"></div><div class="card sheet">${h}</div>`; $('#sheet').className = 'open'; };
 const cl = () => { $('#sheet').className = ''; if (view === 'set') render(); };
 function txSheet(t) {
-  const e = !!t.id; t = Object.assign({type:'out', amt:0, note:'', ts:Date.now()}, t); if (!t.cat) t.cat = defCat(t.type); _ty = t.type;
+  const e = !!t.id; t = Object.assign({type:'out', amt:0, note:'', ts:Date.now()}, t); if (!t.cat) t.cat = defCat(t.type); _ty = t.type; _e = e;
+  const ppl = [...new Set(S.tx.filter(x => x.type === 'debt' && x.who).sort((a, b) => b.ts - a.ts).map(x => x.who))].slice(0, 6);
   const d = new Date(t.ts - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
   sh(`<h3>${e ? 'Sửa giao dịch' : 'Thêm giao dịch'}</h3>
   <div class="seg"><button id="s-out" class="${t.type === 'out' ? 'on' : ''}" onclick="stype('out')">Chi</button><button id="s-in" class="${t.type === 'in' ? 'on' : ''}" onclick="stype('in')">Thu</button><button id="s-debt" class="${t.type === 'debt' ? 'on' : ''}" onclick="stype('debt')">Nợ</button></div>
-  <input id="f-a" class="big" inputmode="numeric" placeholder="0" value="${t.amt ? t.amt.toLocaleString('vi-VN') : ''}" oninput="fa(this)">
+  <input id="f-a" class="big" inputmode="numeric" placeholder="0" value="${t.amt ? t.amt.toLocaleString('vi-VN') : ''}" oninput="fa(this);hsync()">
   <select id="f-c" style="${t.type === 'debt' ? 'display:none' : ''}">${S.cats.map(c => opt(c[1], c[0] + ' ' + c[1], t.cat)).join('')}</select>
-  <input id="f-n" placeholder="${t.type === 'debt' ? 'Ai nợ? / ghi chú' : 'Ghi chú'}" value="${esc(t.note)}"><input id="f-d" type="datetime-local" value="${d}">
+  <label class="srow" id="f-hr" style="display:none"><span class="lb"><i class="si">${ic('debt')}</i>Chi hộ, thu sau</span><input id="f-h" type="checkbox" onchange="hsync()"></label>
+  <div id="hb" style="display:none"><input id="f-w" placeholder="Tên bạn" value="${esc(t.who || '')}">${ppl.length ? `<div class="who">${ppl.map(n => `<button type="button" class="chip" onclick="$('#f-w').value=this.textContent">${esc(n)}</button>`).join('')}</div>` : ''}
+  <input id="f-s" inputmode="numeric" placeholder="Phần bạn ấy nợ (để trống = nợ hết)" oninput="fa(this);hsync()"><small id="hh" style="display:block;margin:-4px 0 10px"></small></div>
+  <input id="f-n" placeholder="${t.type === 'debt' ? 'Ghi chú (vd: ăn lẩu)' : 'Ghi chú'}" value="${esc(t.note)}"><input id="f-d" type="datetime-local" value="${d}">
   ${e && t.type === 'debt' ? `<select id="f-st">${opt('open', 'Chưa thu', t.st || 'open')}${opt('cash', 'Đã thu trực tiếp (cộng lại tiền)', t.st)}${opt('online', 'Đã thu online (không cộng)', t.st)}</select>` : ''}
   <button class="btn" onclick="saveTx('${t.id || ''}')">Lưu</button>${e ? `<button class="btn red" onclick="delTx('${t.id}')">Xóa giao dịch</button>` : ''}`);
+  hsync();
+}
+function hsync() { // hiện/ẩn phần "chi hộ bạn" theo loại giao dịch
+  const o = _ty === 'out', d = _ty === 'debt', on = d || (o && !_e && $('#f-h').checked);
+  $('#f-hr').style.display = o && !_e ? 'flex' : 'none';
+  $('#hb').style.display = on ? 'block' : 'none';
+  $('#f-s').style.display = o ? '' : 'none';
+  const a = num($('#f-a').value), s = num($('#f-s').value) || a;
+  $('#hh').textContent = o && on && a ? (s > a ? 'Phần bạn ấy nợ không được lớn hơn tổng tiền' : 'Của bạn: ' + fmt(a - s) + ' · Bạn ấy nợ: ' + fmt(s)) : '';
 }
 function stype(t) {
   _ty = t; ['out', 'in', 'debt'].forEach(k => { $('#s-' + k).className = k === t ? 'on' : ''; });
   const d = t === 'debt'; $('#f-c').style.display = d ? 'none' : ''; if (!d) $('#f-c').value = defCat(t);
-  $('#f-n').placeholder = d ? 'Ai nợ? / ghi chú' : 'Ghi chú';
+  $('#f-n').placeholder = d ? 'Ghi chú (vd: ăn lẩu)' : 'Ghi chú'; hsync();
 }
 function saveTx(id) {
   const a = num($('#f-a').value); if (!a) return toast('Nhập số tiền lớn hơn 0');
-  const d = _ty === 'debt', o = {type:_ty, amt:a, cat:d ? 'Nợ' : $('#f-c').value, note:$('#f-n').value.trim(), ts:new Date($('#f-d').value).getTime() || Date.now()};
+  const w = $('#f-w').value.trim(), h = _ty === 'out' && !id && $('#f-h').checked;
+  if ((_ty === 'debt' || h) && !id && !w) return toast('Nhập tên bạn để biết ai nợ');
+  if (h) { // chi hộ bạn: tách thành phần của mình (chi) + phần bạn nợ (nợ)
+    const s = num($('#f-s').value) || a; if (s > a) return toast('Phần bạn ấy nợ không được lớn hơn tổng tiền');
+    const ts = new Date($('#f-d').value).getTime() || Date.now(), note = $('#f-n').value.trim(), cat = $('#f-c').value, L = [];
+    (S.lastCat = S.lastCat || {}).out = cat;
+    if (a - s > 0) L.push({type:'out', amt:a - s, cat, note, ts});
+    L.push({type:'debt', amt:s, cat:'Nợ', who:w, note, ts, st:'open'});
+    cl(); return addTxs(L, a - s > 0 ? 'Đã ghi: chi ' + fmt(a - s) + ' + ' + esc(w) + ' nợ ' + fmt(s) : 'Đã ghi: ' + esc(w) + ' nợ ' + fmt(s));
+  }
+  const d = _ty === 'debt', o = {type:_ty, amt:a, cat:d ? 'Nợ' : $('#f-c').value, who:d ? (w || undefined) : undefined, note:$('#f-n').value.trim(), ts:new Date($('#f-d').value).getTime() || Date.now()};
   if (!d) (S.lastCat = S.lastCat || {})[o.type] = o.cat;
   const old = id ? S.tx.find(x => x.id === id) : null, se = $('#f-st');
   o.st = d ? ((id && se && se.value) || (old && old.st) || 'open') : undefined;                       // trạng thái khoản nợ
@@ -190,7 +217,7 @@ const tile = q => `<div class="tile" style="--c:${q.c}" onclick="qp(${q.id})"><s
 const grid = (t, l) => `<div class="grid">${S.quick.filter(q => q.t === t).slice(0, l || 99).map(tile).join('')}</div>`;
 const row = t => {
   const d = t.type === 'debt', st = t.st || 'open';
-  const mid = t.note ? `<b class="nt">${esc(t.note)}</b><small>${esc(t.cat)} · ${tm(t.ts)}</small>` : `<b>${esc(t.cat)}</b><small>${tm(t.ts)}</small>`;
+  const mid = d && t.who ? `<b>${esc(t.who)}</b><small>${t.note ? esc(t.note) + ' · ' : ''}${tm(t.ts)}</small>` : t.note ? `<b class="nt">${esc(t.note)}</b><small>${esc(t.cat)} · ${tm(t.ts)}</small>` : `<b>${esc(t.cat)}</b><small>${tm(t.ts)}</small>`;
   const sign = t.type === 'in' ? '+' : (d && st === 'cash') ? '' : '-';
   const act = !d ? '' : st === 'open'
     ? `<div class="da"><button onclick="event.stopPropagation();settle('${t.id}','cash')">${ic('coin')} Trực tiếp</button><button onclick="event.stopPropagation();settle('${t.id}','online')">${ic('globe')} Online</button></div>`
@@ -215,11 +242,23 @@ function vQuick() {
   <div class="sec"><b class="st">${ic('coin')} Cộng tiền nhanh</b></div><div class="grid">${S.quick.filter(q => q.t === 'in').map(tile).join('')}</div>
   ${edit ? `<button class="btn" onclick="_qt='in';qEdit()">+ Thêm nút cộng tiền</button>` : ''}`;
 }
-const fl = (k, v) => { F[k] = v; $('#hl').innerHTML = hl(); };
+const fl = (k, v) => { F[k] = v; $('#hl').innerHTML = hl(); $('#pp').innerHTML = pp(); };
+function pg() { // gom nợ chưa thu theo từng người
+  const m = {}; S.tx.filter(t => t.type === 'debt' && (t.st || 'open') === 'open').sort((a, b) => a.ts - b.ts).forEach(t => {
+    const n = (t.who || t.note || 'Không tên').trim(), k = n.toLowerCase(); m[k] = m[k] || {n, s:0, L:[]}; m[k].s += t.amt; m[k].L.push(t); });
+  return Object.values(m).sort((a, b) => b.s - a.s);
+}
+const pp = () => { const G = F.type === 'debt' ? pg() : []; if (!G.length) return '';
+  return `<div class="card list"><b style="display:block;padding:12px 0 2px">Ai đang nợ bạn</b><small>Online = bạn ấy chuyển khoản, không cộng vào tổng tiền.</small>${G.map((g, i) => `<div class="row"><span class="ic dbt">${ic('debt')}</span><div class="mid"><b>${esc(g.n)}</b><small>${g.L.length} khoản chưa thu</small></div><b class="debt">${fmt(g.s)}</b><div class="da"><button onclick="settleAll(${i},'cash')">${ic('coin')} Trực tiếp</button><button onclick="settleAll(${i},'online')">${ic('globe')} Online</button></div></div>`).join('')}</div>`; };
+function settleAll(i, how) { // thu hết nợ của 1 người
+  const g = pg()[i]; if (!g) return; const now = Date.now(), prev = g.L.map(t => ({t, st:t.st, sd:t.sd}));
+  g.L.forEach(t => { t.st = how; t.sd = now; }); save(); vib(); render();
+  toast('', () => { prev.forEach(p => { p.t.st = p.st; p.t.sd = p.sd; }); save(); render(); });
+}
 function hl() {
   const now = Date.now(), mk = mkey(now), q = F.q.toLowerCase();
   const L = [...S.tx].sort((a, b) => b.ts - a.ts).filter(t => (!F.type || t.type === F.type) && (!F.cat || t.cat === F.cat) &&
-    (!q || ((t.name || '') + t.cat + (t.note || '')).toLowerCase().includes(q)) &&
+    (!q || ((t.name || '') + t.cat + (t.note || '') + (t.who || '')).toLowerCase().includes(q)) &&
     (F.r === 'all' || (F.r === '7' ? now - t.ts < 7 * 864e5 : F.r === '30' ? now - t.ts < 30 * 864e5 : mkey(t.ts) === mk)));
   if (!L.length) return '<p class="empty">Không có giao dịch</p>';
   let h = '', k = '';
@@ -236,6 +275,7 @@ function vHist() {
   <div class="filters"><select onchange="fl('type',this.value)">${opt('', 'Thu & chi', F.type)}${opt('out', 'Chi', F.type)}${opt('in', 'Thu', F.type)}${opt('debt', 'Nợ', F.type)}</select>
   <select onchange="fl('cat',this.value)">${opt('', 'Mọi danh mục', F.cat)}${S.cats.map(c => opt(c[1], c[1], F.cat)).join('')}</select>
   <select onchange="fl('r',this.value)">${opt('all', 'Tất cả', F.r)}${opt('7', '7 ngày', F.r)}${opt('30', '30 ngày', F.r)}${opt('m', 'Tháng này', F.r)}</select></div>
+  <div id="pp">${pp()}</div>
   <div class="card list" id="hl">${hl()}</div>`;
 }
 function vStats() {
@@ -301,7 +341,7 @@ function dl(name, txt, type) { const a = document.createElement('a'); a.href = U
 function expJ() { S.set.bk = Date.now(); save(); dl('quan-ly-tien-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(S), 'application/json'); render(); }
 function expC() {
   const q = x => '"' + String(x).replace(/"/g, '""') + '"';
-  dl('giao-dich.csv', '\ufeffNgày,Loại,Số tiền,Danh mục,Tên,Ghi chú,Trạng thái nợ\n' + [...S.tx].sort((a, b) => a.ts - b.ts).map(t => [new Date(t.ts).toLocaleString('vi-VN'), ({in:'Thu', out:'Chi', debt:'Nợ'})[t.type], t.amt, t.cat, t.name || '', t.note || '', t.type === 'debt' ? ({cash:'Đã thu trực tiếp', online:'Đã thu online'})[t.st] || 'Chưa thu' : ''].map(q).join(',')).join('\n'), 'text/csv');
+  dl('giao-dich.csv', '\ufeffNgày,Loại,Số tiền,Danh mục,Tên,Ghi chú,Trạng thái nợ,Người nợ\n' + [...S.tx].sort((a, b) => a.ts - b.ts).map(t => [new Date(t.ts).toLocaleString('vi-VN'), ({in:'Thu', out:'Chi', debt:'Nợ'})[t.type], t.amt, t.cat, t.name || '', t.note || '', t.type === 'debt' ? ({cash:'Đã thu trực tiếp', online:'Đã thu online'})[t.st] || 'Chưa thu' : '', t.who || ''].map(q).join(',')).join('\n'), 'text/csv');
 }
 function imp(f) {
   if (!f) return;
