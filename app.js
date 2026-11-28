@@ -26,7 +26,7 @@ const fmt = n => (n < 0 ? '-' : '') + Math.abs(n).toLocaleString('vi-VN') + 'đ'
 const k3 = () => S.set.k3 !== false;
 const ai = (attrs, cls = '', n = 0, cb = '', lb = '') => {           // ô nhập tiền: [nhãn] số gõ + ".000"
   const ex = !k3() || (n && n % 1000), v = n ? (ex ? n : n / 1000).toLocaleString('vi-VN') : '';
-  return `<div class="ai ${cls}${n ? ' has' : ''}${ex ? ' x' : ''}" onclick="if(event.target===this)this.querySelector('input').focus()">${lb ? `<span class="al">${lb}</span>` : ''}<input ${attrs} inputmode="numeric" autocomplete="off" value="${v}" style="width:${Math.max(1, v.length)}ch" oninput="fa(this);${cb}"><b class="sf" onclick="sfx(this)">.000</b></div>`;
+  return `<div class="ai ${cls}${n ? ' has' : ''}${ex ? ' x' : ''}" onclick="if(event.target===this)this.querySelector('input').focus()">${lb ? `<span class="al">${lb}</span>` : ''}<input ${attrs} inputmode="numeric" enterkeyhint="next" autocomplete="off" value="${v}" style="width:${Math.max(1, v.length)}ch" oninput="fa(this);${cb}"><b class="sf" onclick="sfx(this)">.000</b></div>`;
 };
 const val = el => { const n = parseInt(el.value.replace(/\D/g, '')) || 0; return k3() && !el.parentNode.classList.contains('x') ? n * 1000 : n; };
 const fa = el => {                                                   // gõ số -> tự chấm ngăn cách nghìn, giữ vị trí con trỏ
@@ -479,3 +479,21 @@ if ('serviceWorker' in navigator) {
 }
 writeCfg(); if (S.set.online) setTimeout(checkUpdate, 600);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+
+/* ====== Bàn phím điện thoại: bảng luôn nằm ngay trên bàn phím; bấm Enter để nhảy sang ô kế tiếp ====== */
+(() => {
+  const vv = window.visualViewport, root = document.documentElement, sheet = $('#sheet');
+  const fit = () => { // phần bàn phím che = chiều cao cửa sổ - vùng nhìn thấy
+    const h = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    root.style.setProperty('--kb', h + 'px'); root.style.setProperty('--vh', Math.round(vv.height) + 'px'); root.classList.toggle('kbd', h > 80);
+  };
+  if (vv && vv.addEventListener) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
+  if (!sheet || !sheet.addEventListener) return;
+  sheet.addEventListener('focusin', e => { const t = e.target; if (t.matches && t.matches('input,select')) setTimeout(() => t.scrollIntoView({block:'center', behavior:'smooth'}), 280); });
+  sheet.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('input')) return; e.preventDefault();
+    if (e.target.id === 'c-n') return catAdd();                  // thêm danh mục: Enter = Thêm
+    const L = [...sheet.querySelectorAll('input:not([type=checkbox]):not([type=color]):not([type=datetime-local])')].filter(x => x.offsetParent), i = L.indexOf(e.target);
+    if (L[i + 1]) L[i + 1].focus(); else e.target.blur();        // hết ô thì cất bàn phím
+  });
+})();
