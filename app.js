@@ -274,7 +274,7 @@ function vSet() {
   ${s.online ? `<small class="updt">Cập nhật xong, hãy tắt công tắc để mở app nhanh hơn.</small><button id="updb" class="ub" onclick="checkUpdate()" ${upd.busy ? 'disabled' : ''}>${ic('refresh')} Kiểm tra cập nhật ngay</button>` : ''}
   <small class="updt">Phiên bản: <span id="ver">…</span></small></div>
   <div class="card">${R('wifioff', 'Dùng khi không có mạng', '<small id="off">Đang kiểm tra…</small>')}</div>
-  <div class="card dg">${R('trash', 'Xóa toàn bộ dữ liệu', '', 'wipe()')}</div>`;
+  <div class="card dg">${R('trash', 'Xóa dữ liệu giao dịch', '', 'wipe()')}</div>`;
 }
 function offCheck() { // kiểm tra app đã được lưu để dùng ngoại tuyến chưa
   const el = $('#off'); if (!el) return;
@@ -307,7 +307,10 @@ function imp(f) {
   if (!f) return;
   f.text().then(x => { try { const d = JSON.parse(x); if (!Array.isArray(d.tx)) throw 0; if (!confirm('Thay toàn bộ dữ liệu hiện tại bằng bản sao lưu?')) return; S = load(d); S.init = true; save(); writeCfg(); theme(); render(); toast('Đã nhập dữ liệu'); } catch (e) { toast('File không hợp lệ'); } });
 }
-function wipe() { if (confirm('Xóa TOÀN BỘ dữ liệu?') && prompt('Gõ XOA để xác nhận') === 'XOA') { S = load(); localStorage.removeItem(K); writeCfg(); theme(); render(); welcome(); } }
+function wipe() { // chỉ xóa giao dịch (gồm nợ), số dư và thống kê; GIỮ danh mục, nút nhanh, ngân sách, cài đặt
+  if (!confirm('Xóa toàn bộ lịch sử giao dịch, nợ, số dư và thống kê?\n\nDanh mục, nút nhanh và cài đặt sẽ được giữ nguyên.') || prompt('Gõ XOA để xác nhận') !== 'XOA') return;
+  S.tx = []; S.b0 = 0; S.init = false; save(); render(); welcome();
+}
 
 /* ====== PIN ====== */
 function pin() {
