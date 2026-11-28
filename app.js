@@ -1,6 +1,6 @@
 'use strict';
 /* ====== QUẢN LÝ TIỀN – dữ liệu lưu trong máy (localStorage) ====== */
-const $ = s => document.querySelector(s), K = 'qlt_v1';
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], K = 'qlt_v1';
 const DEF = {
   init: false, b0: 0, tx: [], budget: 0, hide: false, lastCat: {out:'', in:''},
   cats: [['🍜','Ăn uống'],['🛵','Di chuyển'],['🛍️','Mua sắm'],['🧾','Hóa đơn'],['🎮','Giải trí'],['💊','Sức khỏe'],['📦','Khác'],['💰','Thu nhập']],
@@ -134,27 +134,29 @@ const sh = h => { $('#sheet').innerHTML = `<div class="bd" onclick="cl()"></div>
 const cl = () => { $('#sheet').className = ''; if (view === 'set') render(); };
 function txSheet(t) {
   const e = !!t.id; t = Object.assign({type:'out', amt:0, note:'', ts:Date.now()}, t); if (!t.cat) t.cat = defCat(t.type); _ty = t.type; _e = e;
-  const ppl = [...new Set(S.tx.filter(x => x.type === 'debt' && x.who).sort((a, b) => b.ts - a.ts).map(x => x.who))].slice(0, 6);
   const d = new Date(t.ts - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
   sh(`<h3>${e ? 'Sửa giao dịch' : 'Thêm giao dịch'}</h3>
   <div class="seg"><button id="s-out" class="${t.type === 'out' ? 'on' : ''}" onclick="stype('out')">Chi</button><button id="s-in" class="${t.type === 'in' ? 'on' : ''}" onclick="stype('in')">Thu</button><button id="s-debt" class="${t.type === 'debt' ? 'on' : ''}" onclick="stype('debt')">Nợ</button></div>
   <input id="f-a" class="big" inputmode="numeric" placeholder="0" value="${t.amt ? t.amt.toLocaleString('vi-VN') : ''}" oninput="fa(this);hsync()">
   <select id="f-c" style="${t.type === 'debt' ? 'display:none' : ''}">${S.cats.map(c => opt(c[1], c[0] + ' ' + c[1], t.cat)).join('')}</select>
-  <label class="srow" id="f-hr" style="display:none"><span class="lb"><i class="si">${ic('debt')}</i>Chi hộ, thu sau</span><input id="f-h" type="checkbox" onchange="hsync()"></label>
-  <div id="hb" style="display:none"><input id="f-w" placeholder="Tên bạn" value="${esc(t.who || '')}">${ppl.length ? `<div class="who">${ppl.map(n => `<button type="button" class="chip" onclick="$('#f-w').value=this.textContent">${esc(n)}</button>`).join('')}</div>` : ''}
-  <input id="f-s" inputmode="numeric" placeholder="Phần bạn ấy nợ (để trống = nợ hết)" oninput="fa(this);hsync()"><small id="hh" style="display:block;margin:-4px 0 10px"></small></div>
   <input id="f-n" placeholder="${t.type === 'debt' ? 'Ghi chú (vd: ăn lẩu)' : 'Ghi chú'}" value="${esc(t.note)}"><input id="f-d" type="datetime-local" value="${d}">
   ${e && t.type === 'debt' ? `<select id="f-st">${opt('open', 'Chưa thu', t.st || 'open')}${opt('cash', 'Đã thu trực tiếp (cộng lại tiền)', t.st)}${opt('online', 'Đã thu online (không cộng)', t.st)}</select>` : ''}
+  <label class="srow" id="f-hr" style="display:none"><span class="lb"><i class="si">${ic('debt')}</i>Chi hộ, thu sau</span><input id="f-h" type="checkbox" onchange="hsync()"></label>
+  <div id="hb" style="display:none"><div id="pl">${prow(t.who || '')}</div><button type="button" id="addp" class="ub" onclick="addP()">${ic('plus')} Thêm người</button><small id="hh" style="display:block;margin:0 0 10px"></small></div>
   <button class="btn" onclick="saveTx('${t.id || ''}')">Lưu</button>${e ? `<button class="btn red" onclick="delTx('${t.id}')">Xóa giao dịch</button>` : ''}`);
   hsync();
 }
-function hsync() { // hiện/ẩn phần "chi hộ bạn" theo loại giao dịch
+const pnames = () => [...new Set(S.tx.filter(x => x.type === 'debt' && x.who).sort((a, b) => b.ts - a.ts).map(x => x.who))].slice(0, 6);
+const prow = (w = '') => `<div class="pr"><div class="ph"><b></b><button type="button" class="rm" onclick="this.closest('.pr').remove();hsync()">Xóa</button></div>
+  <input class="pw" placeholder="Tên" value="${esc(w)}">${pnames().length ? `<div class="who">${pnames().map(n => `<button type="button" class="chip" onclick="this.closest('.pr').querySelector('.pw').value=this.textContent">${esc(n)}</button>`).join('')}</div>` : ''}
+  <input class="ps" inputmode="numeric" placeholder="Số tiền" oninput="fa(this);hsync()"><input class="pn" placeholder="Ghi chú"></div>`;
+function addP() { $('#pl').insertAdjacentHTML('beforeend', prow()); hsync(); const x = $$('#pl .pw').pop(); if (x && x.focus) x.focus(); }
+function hsync() { // hiện/ẩn phần "chi hộ, thu sau" theo loại giao dịch
   const o = _ty === 'out', d = _ty === 'debt', on = d || (o && !_e && $('#f-h').checked);
   $('#f-hr').style.display = o && !_e ? 'flex' : 'none';
-  $('#hb').style.display = on ? 'block' : 'none';
-  $('#f-s').style.display = o ? '' : 'none';
-  const a = num($('#f-a').value), s = num($('#f-s').value) || a;
-  $('#hh').textContent = o && on && a ? (s > a ? 'Phần bạn ấy nợ không được lớn hơn tổng tiền' : 'Của bạn: ' + fmt(a - s) + ' · Bạn ấy nợ: ' + fmt(s)) : '';
+  $('#hb').style.display = on ? 'block' : 'none'; $('#hb').className = d ? 'one' : '';
+  const a = num($('#f-a').value), P = $$('#pl .ps').map(x => num(x.value)), s = P.length === 1 && !P[0] ? a : P.reduce((x, y) => x + y, 0);
+  $('#hh').textContent = o && on && a ? (s > a ? 'Tổng tiền nợ lớn hơn số tiền đã chi' : 'Phần mình: ' + fmt(a - s) + ' · Nợ: ' + fmt(s)) : '';
 }
 function stype(t) {
   _ty = t; ['out', 'in', 'debt'].forEach(k => { $('#s-' + k).className = k === t ? 'on' : ''; });
@@ -163,15 +165,18 @@ function stype(t) {
 }
 function saveTx(id) {
   const a = num($('#f-a').value); if (!a) return toast('Nhập số tiền lớn hơn 0');
-  const w = $('#f-w').value.trim(), h = _ty === 'out' && !id && $('#f-h').checked;
-  if ((_ty === 'debt' || h) && !id && !w) return toast('Nhập tên bạn để biết ai nợ');
-  if (h) { // chi hộ bạn: tách thành phần của mình (chi) + phần bạn nợ (nợ)
-    const s = num($('#f-s').value) || a; if (s > a) return toast('Phần bạn ấy nợ không được lớn hơn tổng tiền');
-    const ts = new Date($('#f-d').value).getTime() || Date.now(), note = $('#f-n').value.trim(), cat = $('#f-c').value, L = [];
+  const R = $$('#pl .pr'), w = R[0].querySelector('.pw').value.trim(), h = _ty === 'out' && !id && $('#f-h').checked;
+  if (_ty === 'debt' && !id && !w) return toast('Nhập tên người nợ');
+  if (h) { // chi hộ: tách thành phần của mình (chi) + phần của từng người (nợ, mỗi người 1 khoản riêng)
+    const P = R.map(r => ({w:r.querySelector('.pw').value.trim(), s:num(r.querySelector('.ps').value), n:r.querySelector('.pn').value.trim()}));
+    if (P.some(x => !x.w)) return toast('Nhập tên cho từng người');
+    if (P.length === 1 && !P[0].s) P[0].s = a; else if (P.some(x => !x.s)) return toast('Nhập số tiền cho từng người');
+    const sum = P.reduce((x, y) => x + y.s, 0); if (sum > a) return toast('Tổng tiền nợ lớn hơn số tiền đã chi');
+    const ts = new Date($('#f-d').value).getTime() || Date.now(), note = $('#f-n').value.trim(), cat = $('#f-c').value, own = a - sum, L = [];
     (S.lastCat = S.lastCat || {}).out = cat;
-    if (a - s > 0) L.push({type:'out', amt:a - s, cat, note, ts});
-    L.push({type:'debt', amt:s, cat:'Nợ', who:w, note, ts, st:'open'});
-    cl(); return addTxs(L, a - s > 0 ? 'Đã ghi: chi ' + fmt(a - s) + ' + ' + esc(w) + ' nợ ' + fmt(s) : 'Đã ghi: ' + esc(w) + ' nợ ' + fmt(s));
+    if (own > 0) L.push({type:'out', amt:own, cat, note, ts});
+    P.forEach(x => L.push({type:'debt', amt:x.s, cat:'Nợ', who:x.w, note:x.n || note, ts, st:'open'}));
+    cl(); return addTxs(L, 'Đã ghi: ' + (own > 0 ? 'chi ' + fmt(own) + ' + ' : '') + esc(P.map(x => x.w).join(', ')) + ' nợ ' + fmt(sum));
   }
   const d = _ty === 'debt', o = {type:_ty, amt:a, cat:d ? 'Nợ' : $('#f-c').value, who:d ? (w || undefined) : undefined, note:$('#f-n').value.trim(), ts:new Date($('#f-d').value).getTime() || Date.now()};
   if (!d) (S.lastCat = S.lastCat || {})[o.type] = o.cat;
@@ -249,7 +254,7 @@ function pg() { // gom nợ chưa thu theo từng người
   return Object.values(m).sort((a, b) => b.s - a.s);
 }
 const pp = () => { const G = F.type === 'debt' ? pg() : []; if (!G.length) return '';
-  return `<div class="card list"><b style="display:block;padding:12px 0 2px">Ai đang nợ bạn</b><small>Online = bạn ấy chuyển khoản, không cộng vào tổng tiền.</small>${G.map((g, i) => `<div class="row"><span class="ic dbt">${ic('debt')}</span><div class="mid"><b>${esc(g.n)}</b><small>${g.L.length} khoản chưa thu</small></div><b class="debt">${fmt(g.s)}</b><div class="da"><button onclick="settleAll(${i},'cash')">${ic('coin')} Trực tiếp</button><button onclick="settleAll(${i},'online')">${ic('globe')} Online</button></div></div>`).join('')}</div>`; };
+  return `<div class="card list"><b style="display:block;padding:12px 0 2px">Ai đang nợ</b><small>Online = chuyển khoản, không cộng vào tổng tiền.</small>${G.map((g, i) => `<div class="row"><span class="ic dbt">${ic('debt')}</span><div class="mid"><b>${esc(g.n)}</b><small>${g.L.length} khoản chưa thu</small></div><b class="debt">${fmt(g.s)}</b><div class="da"><button onclick="settleAll(${i},'cash')">${ic('coin')} Trực tiếp</button><button onclick="settleAll(${i},'online')">${ic('globe')} Online</button></div></div>`).join('')}</div>`; };
 function settleAll(i, how) { // thu hết nợ của 1 người
   const g = pg()[i]; if (!g) return; const now = Date.now(), prev = g.L.map(t => ({t, st:t.st, sd:t.sd}));
   g.L.forEach(t => { t.st = how; t.sd = now; }); save(); vib(); render();

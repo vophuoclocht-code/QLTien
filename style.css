@@ -140,3 +140,13 @@ input[type=checkbox]:checked::after{transform:translateX(20px)}
 .ub{width:100%;display:flex;justify-content:center;align-items:center;gap:8px;border:0;border-radius:14px;padding:13px;margin:10px 0 6px;font:700 15px inherit;color:var(--pr);background:color-mix(in srgb,var(--pr) 13%,transparent)}
 .ub:active{background:color-mix(in srgb,var(--pr) 28%,transparent)}.ub:disabled{opacity:.5}
 label.srow:has(+ .updt){border-bottom:0;padding-bottom:6px}
+
+/* ===== Chi hộ bạn ===== */
+.who{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+#pl{counter-reset:p}
+.pr{counter-increment:p;border:1px solid var(--bd);border-radius:18px;padding:10px 10px 0;margin-bottom:10px;background:color-mix(in srgb,var(--pr) 5%,transparent)}
+.ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.ph b::before{content:"Người " counter(p);font-size:14px}
+.rm{border:0;background:none;color:#e5484d;font:600 14px inherit;padding:4px 6px}
+.pr:only-child .ph{display:none}
+#hb.one .ph,#hb.one .ps,#hb.one .pn,#hb.one #addp{display:none}
