@@ -150,3 +150,8 @@ label.srow:has(+ .updt){border-bottom:0;padding-bottom:6px}
 .rm{border:0;background:none;color:#e5484d;font:600 14px inherit;padding:4px 6px}
 .pr:only-child .ph{display:none}
 #hb.one .ph,#hb.one .ps,#hb.one .pn,#hb.one #addp{display:none}
+/* ===== Xem trước số tiền + nhãn cột ===== */
+.pv{display:block;margin:-4px 0 10px;font-weight:700;font-size:14px;color:var(--pr)}
+.pv:empty{display:none}
+#f-a+.pv,#w-a+.pv{text-align:center;font-size:16px}
+.bars small.bv{font-size:10px;color:var(--mu);min-height:13px}
