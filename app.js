@@ -172,7 +172,7 @@ function txSheet(t) {
   <label class="srow" id="f-hr" style="display:none"><span class="lb"><i class="si">${ic('debt')}</i>Chi hộ, thu sau</span><input id="f-h" type="checkbox" onchange="hsync()"></label>
   <div id="hb" style="display:none"><div id="pl">${prow(t.who || '')}</div><button type="button" id="addp" class="ub" onclick="addP()">${ic('plus')} Thêm người</button><small id="hh" style="display:block;margin:0 0 10px"></small></div>
   <button class="btn" onclick="saveTx('${t.id || ''}')">Lưu</button>${e ? `<button class="btn red" onclick="delTx('${t.id}')">Xóa giao dịch</button>` : ''}`);
-  hsync(); const fe = $('#f-a'); if (!e && fe.focus) fe.focus(); // mở là gõ số được ngay
+  hsync();
 }
 const pnames = () => [...new Set(S.tx.filter(x => x.type === 'debt' && x.who).sort((a, b) => b.ts - a.ts).map(x => x.who))].slice(0, 6);
 const prow = (w = '') => `<div class="pr"><div class="ph"><b></b><button type="button" class="rm" onclick="this.closest('.pr').remove();hsync()">Xóa</button></div>
@@ -365,12 +365,10 @@ function offCheck() { // kiểm tra app đã được lưu để dùng ngoại t
 }
 function setBal() { // điều chỉnh số dư thực tế: dùng ô nhập tiền có đuôi .000
   sh(`<h3>Điều chỉnh số dư</h3><p class="hint">Nhập số tiền thực tế bạn đang có.</p>${ai('id="b-a" placeholder="0"', 'big', Math.max(0, bal()))}<button class="btn" onclick="saveBal()">Lưu</button><button class="btn red" onclick="cl()">Hủy</button>`);
-  const f = $('#b-a'); if (f.focus) f.focus();
 }
 function saveBal() { S.b0 += val($('#b-a')) - bal(); save(); cl(); render(); }
 function setBud() { // hạn mức chi mỗi tháng (0 = tắt)
   sh(`<h3>Ngân sách tháng</h3><p class="hint">Hạn mức chi mỗi tháng. Để trống hoặc 0 để tắt.</p>${ai('id="g-a" placeholder="0"', 'big', S.budget)}<button class="btn" onclick="saveBud()">Lưu</button><button class="btn red" onclick="cl()">Hủy</button>`);
-  const f = $('#g-a'); if (f.focus) f.focus();
 }
 function saveBud() { S.budget = val($('#g-a')); save(); cl(); render(); }
 const catList = () => S.cats.map((c, i) => `<div class="srow"><span class="lb"><i class="si">${esc(c[0])}</i>${esc(c[1])}</span><span class="acts"><b class="mvb" onclick="catMove(${i},-9)">${ic('top')}</b><b class="mvb" onclick="catMove(${i},-1)">${ic('chu')}</b><b class="mvb" onclick="catMove(${i},1)">${ic('chd')}</b><b class="mvb red" onclick="catDel(${i})">${ic('trash')}</b></span></div>`).join('');
