@@ -163,15 +163,11 @@ label.srow:has(+ .updt){border-bottom:0;padding-bottom:6px}
 .ai .al{margin-right:auto;color:var(--mu)}
 .ai.ps2{justify-content:flex-end}
 
-/* ===== Bảng nâng lên theo bàn phím + thao tác mượt trên điện thoại ===== */
-html{touch-action:manipulation}
-html:has(#sheet.open){overflow:hidden}
-.sheet{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-@supports (translate:0){.sheet{translate:0 calc(var(--kb,0px) * -1);transition:translate .16s ease-out}}
-@supports not (translate:0){.sheet{bottom:var(--kb,0px)}}
-.kbd .sheet{max-height:calc(var(--vh) - 14px);padding-bottom:20px}
+/* ===== Chi hộ, thu sau ===== */
 /* giữ chỗ cho dòng gợi ý để bảng không nhảy khi gõ chữ số đầu tiên */
 #hh{min-height:18px}
 #hb.one #hh{display:none}
 /* bóng đổ nặng trên từng nút tên làm giật khi cuộn bảng */
 .pr .chip{box-shadow:none;border:1px solid var(--bd)}
+/* bảng không bao giờ cao hơn vùng nhìn thấy khi bàn phím làm màn hình co lại (không dùng JS) */
+@supports (height:1dvh){.sheet{max-height:88dvh}}
